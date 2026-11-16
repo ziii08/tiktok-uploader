@@ -1032,11 +1032,13 @@ def _set_tiktok_studio_custom_picker(page: Page, local_schedule: datetime.dateti
 
         # 2. Time selection
         time_trigger = page.locator(
+            '.scheduled-picker input[value*=":"], '
+            '[data-e2e="schedule_container"] input[value*=":"], '
+            'input.TUXTextInputCore-input[value*=":"], '
             'div[role="combobox"][aria-label="Select time"], '
             'div[role="combobox"][aria-label*="Select time" i], '
             '.scheduled-picker .Picker__root:nth-child(2), '
             '.TimePicker__trigger, '
-            'div[class*="time-picker"], '
             'input[placeholder*="HH:mm" i]'
         ).first
 
@@ -1046,32 +1048,27 @@ def _set_tiktok_studio_custom_picker(page: Page, local_schedule: datetime.dateti
         target_m_str = f"{target_min:02d}"
 
         try:
-            # Click time trigger via JS to ensure we target the exact time box (not timezone)
-            clicked_trigger = bool(page.evaluate("""() => {
-                const pickers = Array.from(document.querySelectorAll('.scheduled-picker .Picker__root, .Picker__root.schedule-picker'));
-                const timeBox = pickers.find(p => /^\\d{1,2}:\\d{2}$/.test((p.innerText || '').trim()) || p.querySelector('[aria-label="Select time"]'));
-                if (timeBox) {
-                    timeBox.scrollIntoView({ block: 'center' });
-                    timeBox.click();
-                    return true;
-                }
-                return false;
-            }"""))
-
-            if not clicked_trigger:
-                if time_trigger.is_visible(timeout=2000):
-                    time_trigger.scroll_into_view_if_needed(timeout=2000)
-                    time_trigger.click(force=True, timeout=3000)
-            time.sleep(0.5)
+            if time_trigger.is_visible(timeout=2000):
+                time_trigger.scroll_into_view_if_needed(timeout=2000)
+                time_trigger.click(force=True, timeout=3000)
+            else:
+                page.evaluate("""() => {
+                    const pickers = Array.from(document.querySelectorAll('.scheduled-picker .Picker__root, .Picker__root.schedule-picker, .scheduled-picker input.TUXTextInputCore-input'));
+                    const timeBox = pickers.find(p => /^\\d{1,2}:\\d{2}$/.test((p.value || p.innerText || '').trim()) || p.querySelector('[aria-label="Select time"]'));
+                    if (timeBox) {
+                        timeBox.scrollIntoView({ block: 'center' });
+                        timeBox.click();
+                    }
+                }""")
+            time.sleep(0.6)
 
             # Select hour and minute via locator with scroll_into_view_if_needed
             hour_btn = page.locator(
+                f'.tiktok-timepicker-time-picker-container:not(.tiktok-timepicker-invisible) span.tiktok-timepicker-left:has-text("{target_h_str}"), '
                 f'.TimePicker__column:first-child button:has-text("{target_h_str}"), '
-                f'.TimePicker__column:first-child button:has-text("{target_hour}"), '
                 f'button[role="option"][aria-label="Hours {target_h_str}"], '
                 f'button[role="option"][aria-label*="{target_h_str}"], '
                 f'span.tiktok-timepicker-left:has-text("{target_h_str}"), '
-                f'span.tiktok-timepicker-left:has-text("{target_hour}"), '
                 f'li[role="option"]:has-text("{target_h_str}"), '
                 f'div[role="option"]:has-text("{target_h_str}")'
             ).first
@@ -1083,6 +1080,7 @@ def _set_tiktok_studio_custom_picker(page: Page, local_schedule: datetime.dateti
             time.sleep(0.2)
 
             min_btn = page.locator(
+                f'.tiktok-timepicker-time-picker-container:not(.tiktok-timepicker-invisible) span.tiktok-timepicker-right:has-text("{target_m_str}"), '
                 f'.TimePicker__column:last-child button:has-text("{target_m_str}"), '
                 f'button[role="option"][aria-label="Minutes {target_m_str}"], '
                 f'button[role="option"][aria-label*="{target_m_str}"], '
@@ -1106,6 +1104,7 @@ def _set_tiktok_studio_custom_picker(page: Page, local_schedule: datetime.dateti
 
         except Exception as t_err:
             logger.debug(f"Time selection error: {t_err}")
+            return False
 
         return True
     except Exception as exc:
